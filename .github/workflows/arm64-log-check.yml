@@ -34,7 +34,13 @@ jobs:
       - run: |
           dotnet build harness/arm64-log-check -c Release -o out -p:LibRoot=$PWD/lib
           gcc -shared -fPIC -O2 -Wall -o out/libemit.so harness/arm64-log-check/emit.c
+      - name: C helper alone
+        run: |
+          gcc -DSTANDALONE -g -O2 -Wall -o emit harness/arm64-log-check/emit.c
+          objdump -d --no-show-raw-insn emit | sed -n '/<va_list_modified>:/,/^$/p;/<probe[^>]*>:/,/^$/p'
+          ./emit
       - name: Known messages
+        if: always()
         run: bash harness/arm64-log-check/expect.sh dotnet out/arm64-log-check.dll format
       - name: Real libvlc logs
         if: always()

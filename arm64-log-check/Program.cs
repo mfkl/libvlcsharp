@@ -28,7 +28,6 @@ static class Checks
 
     public static int Format()
     {
-        Console.WriteLine($"vsnprintf modified the caller's va_list: {va_list_modified() == 1}");
         var getLogMessage = typeof(LibVLC).Assembly
             .GetType("LibVLCSharp.Shared.Helpers.MarshalUtils", true)!
             .GetMethod("GetLogMessage", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!
@@ -46,6 +45,7 @@ static class Checks
             if (!ok) failures++;
             Console.WriteLine($"  {(ok ? "OK" : "WRONG")} [{actual}]");
         }
+        Console.WriteLine($"vsnprintf modified the caller's va_list: {va_list_modified() == 1}");
         return failures == 0 ? 0 : 1;
     }
 

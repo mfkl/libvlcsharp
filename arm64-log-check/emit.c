@@ -30,7 +30,8 @@ void emit_case(int n, log_cb cb)
  * Returns 1 if the call modified that va_list. */
 static int probe(const char *fmt, ...)
 {
-    int (*raw)(char *, size_t, const char *, void *) = (void *)vsnprintf;
+    /* volatile: keep GCC from treating this as a direct, type-mismatched vsnprintf call. */
+    int (*volatile raw)(char *, size_t, const char *, void *) = (void *)vsnprintf;
     char before[sizeof(va_list)];
     va_list ap;
     va_start(ap, fmt);
@@ -42,3 +43,14 @@ static int probe(const char *fmt, ...)
 }
 
 int va_list_modified(void) { return probe("%s %d %.1f", "x", 1, 2.0); }
+
+#ifdef STANDALONE
+static void print_cb(const char *fmt, va_list args) { printf("  C: "); vprintf(fmt, args); puts(""); }
+int main(void)
+{
+    setvbuf(stdout, NULL, _IONBF, 0);
+    for (int i = 0; i < 6; i++) emit_case(i, print_cb);
+    printf("sizeof(va_list)=%zu, vsnprintf modified the caller's va_list: %d\n", sizeof(va_list), va_list_modified());
+    return 0;
+}
+#endif
