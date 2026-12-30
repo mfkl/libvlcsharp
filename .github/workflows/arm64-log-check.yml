@@ -1,0 +1,41 @@
+name: PR 462 log check
+on:
+  push:
+    branches: [test-pr462-arm64]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: ${{ matrix.lib }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-24.04]
+        lib: [base, pr462]
+        include:
+          - lib: base
+            ref: dca4f533f705cc6de60874f3976b6a7939ac8d55
+          - lib: pr462
+            ref: ee4b51c9f2b2ac9cb549b159e1218010fb02f12e
+    env:
+      # The unpatched library is expected to fail on arm64 only.
+      EXPECT_FAIL: ${{ matrix.lib == 'base' && matrix.os == 'ubuntu-24.04-arm' }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: harness, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: videolan/libvlcsharp, ref: '${{ matrix.ref }}', path: lib, persist-credentials: false }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.405 }
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libvlc-dev vlc-plugin-base
+      - run: |
+          dotnet build harness/arm64-log-check -c Release -o out -p:LibRoot=$PWD/lib
+          gcc -shared -fPIC -O2 -Wall -o out/libemit.so harness/arm64-log-check/emit.c
+      - name: Known messages
+        run: bash harness/arm64-log-check/expect.sh dotnet out/arm64-log-check.dll format
+      - name: Real libvlc logs
+        if: always()
+        run: bash harness/arm64-log-check/expect.sh dotnet out/arm64-log-check.dll libvlc lib/src/LibVLCSharp.Tests/sample.mp3
